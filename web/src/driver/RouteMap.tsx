@@ -18,7 +18,7 @@ interface Props {
   punctualityMinutes?: number | null;
   punctualityState?: 'early' | 'on_time' | 'late' | null;
   turn?: TurnNotice | null;
-  nextStop?: { position: number; name: string; up: number; down: number } | null;   // panel de próxima parada (solo pantalla completa)
+  nextStop?: { position: number; name: string; scheduled: string | null; up: number; down: number } | null;   // panel de próxima parada (solo pantalla completa)
 }
 
 const FOLLOW_ZOOM = 16;
@@ -263,10 +263,12 @@ export function RouteMap({
               <span>{punctualityMinutes === null ? punctualityText : `${formatSigned(punctualityMinutes)} `}</span>
             </div>
           </div>
+          <div className="route-map-nextstop-wrap">
+            <time className="route-map-clock" dateTime={now.toISOString()}>{now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time>
           <div className="route-map-nextstop" role="group" aria-label="Próxima parada">
             <div className="route-map-nextstop-head">
               <span>Próxima parada</span>
-              <time dateTime={now.toISOString()}>{now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time>
+              {nextStop?.scheduled && <time>{nextStop.scheduled}</time>}
             </div>
             {nextStop ? (
               <>
@@ -280,6 +282,7 @@ export function RouteMap({
                 </div>
               </>
             ) : <div className="route-map-nextstop-name"><b>Sin paradas pendientes</b></div>}
+          </div>
           </div>
         </>
       )}

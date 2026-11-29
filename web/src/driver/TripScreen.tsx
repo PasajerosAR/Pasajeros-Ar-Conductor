@@ -7,7 +7,7 @@ import { Loading, formatTime } from '../ui';
 import { formatPunctuality, formatSigned, punctualityMinutes, punctualityState } from '../lib/punctuality';
 import { INCIDENT_LABEL, STATUS_LABEL, type CountResult, type IncidentKind, type RouteStop, type TripStatus } from '../lib/types';
 import { DAY_TYPE_LABEL, type DayType } from '../lib/dayType';
-import { nextScheduledStop, type TimedStop } from '../lib/tripProgress';
+import { type TimedStop } from '../lib/tripProgress';
 import { liveProgress, type LiveStop } from '../lib/gpsProgress';
 import type { LatLng } from '../lib/routePath';
 import { useGps } from './useGps';
@@ -94,6 +94,7 @@ export function TripScreen() {
   const [gpsSyncError, setGpsSyncError] = useState<string | null>(null);
   const [autoAdvancing, setAutoAdvancing] = useState(false);
   const lastGpsReport = useRef<{ tripId: string; requestedAt: number; recordedAt: number } | null>(null);
+  const lastNext = useRef<{ tripId: string; id: string; name: string; scheduled: Date } | null>(null);   // última próxima parada marcada por el GPS
   const lastAutoTry = useRef(0);   // último intento de cambio automático (si falla, reintenta a los 5 s)
   const advanceAttempted = useRef<string | null>(null);
 
@@ -380,7 +381,6 @@ export function TripScreen() {
   let next: { id: string; name: string; scheduled: Date } | null = null;
   let arrived = false;
   if (inTrip && timed.length > 1) {
-    const clock = nextScheduledStop(timed, scheduledAt, now);
     // Hasta la hora de salida se muestra la parada 1 (terminal o punto de encuentro), donde empieza el recorrido.
     const first = [...timed].sort((x, y) => x.position - y.position)[0];
     if (beforeDeparture && first) next = { id: first.id, name: first.name, scheduled: scheduledAt };
@@ -389,10 +389,20 @@ export function TripScreen() {
       else {
         const ls = liveStops[live.nextIndex];
         const tm = timed.find((x) => x.id === ls.id);
-        if (tm) next = { id: tm.id, name: tm.name, scheduled: new Date(scheduledAt.getTime() + tm.minutes_from_start * 60000) };
+        if (tm) {
+          next = { id: tm.id, name: tm.name, scheduled: new Date(scheduledAt.getTime() + tm.minutes_from_start * 60000) };
+          lastNext.current = { tripId: t.id, ...next };
+        }
       }
     }
-    if (!arrived && !next && clock) next = { id: clock.stop.id, name: clock.stop.name, scheduled: clock.scheduled };
+    // Sin GPS (o fuera del recorrido) la próxima parada no avanza sola por el reloj: queda la última conocida
+    // hasta que el GPS marque que se pasó; si todavía no hubo GPS, la primera parada después de la salida.
+    if (!arrived && !next) {
+      const keep = lastNext.current?.tripId === t.id ? lastNext.current : null;
+      const second = [...timed].sort((x, y) => x.position - y.position)[1];
+      if (keep) next = { id: keep.id, name: keep.name, scheduled: keep.scheduled };
+      else if (second) next = { id: second.id, name: second.name, scheduled: new Date(scheduledAt.getTime() + second.minutes_from_start * 60000) };
+    }
   }
 
   // Parada actual: la del lugar donde está el vehículo; en marcha, la próxima. El chofer puede corregirla a mano.
@@ -627,7 +637,7 @@ export function TripScreen() {
             punctualityMinutes={mins}
             punctualityState={state}
             turn={turn}
-            nextStop={next ? { position: (stops.data ?? []).find((s) => s.id === next.id)?.position ?? 0, name: next.name, up: expUp(next.id), down: expDown(next.id) } : null}
+            nextStop={next ? { position: (stops.data ?? []).find((s) => s.id === next.id)?.position ?? 0, name: next.name, scheduled: hm(next.scheduled), up: expUp(next.id), down: expDown(next.id) } : null}
           />}
 
           {incOpen && !blocked('incidents') && (
