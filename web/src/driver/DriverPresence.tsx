@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { notifyTripsChanged } from './tripsChanged';
 
 // Con la sesión iniciada, el teléfono avisa cada 30 s que está en línea y dónde está (la central lo ve en "Conductores en línea").
 // Sin posición el aviso igual se envía; el servidor conserva la última conocida. Al cerrar sesión se avisa que se desconecta.
@@ -21,10 +22,20 @@ export function DriverPresence() {
       );
     };
     ping();
-    const timer = window.setInterval(ping, PING_MS);
-    const onVisible = () => { if (document.visibilityState === 'visible') ping(); };
+    // la central puede asignarle o finalizarle un servicio: los cambios de SUS viajes llegan en vivo (Realtime) y las pantallas se refrescan
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    void supabase.auth.getUser().then(({ data }) => {
+      const uid = data.user?.id;
+      if (stopped || !uid) return;
+      channel = supabase.channel(`driver-trips-${uid}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `driver_id=eq.${uid}` }, () => notifyTripsChanged())
+        .subscribe();
+    });
+    // respaldo por si el canal en vivo se cae: con cada aviso de presencia también se vuelve a consultar
+    const timer = window.setInterval(() => { ping(); notifyTripsChanged(); }, PING_MS);
+    const onVisible = () => { if (document.visibilityState === 'visible') { ping(); notifyTripsChanged(); } };
     document.addEventListener('visibilitychange', onVisible);
-    return () => { stopped = true; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
+    return () => { stopped = true; if (channel) void supabase.removeChannel(channel); window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
   return null;
 }

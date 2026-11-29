@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { must, useQuery } from '../lib/useQuery';
 import { formatTime } from '../ui';
 import { endTripConfirm } from './endTrip';
+import { useOnTripsChanged } from './tripsChanged';
 
 interface Active {
   id: string; scheduled_departure: string;
@@ -18,6 +19,7 @@ export function ActiveTrip({ onChange }: { onChange?: () => void }) {
   const active = useQuery(async () => must(await supabase.from('trips')
     .select('id,scheduled_departure,vehicles(internal_number),services(code),service_departures(routes(name))')
     .eq('status', 'in_progress').order('started_at', { ascending: false })) as unknown as Active[], []);
+  useOnTripsChanged(active.reload);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 

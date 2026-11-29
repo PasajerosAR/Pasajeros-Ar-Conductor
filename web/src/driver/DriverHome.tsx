@@ -11,6 +11,7 @@ import { DriverCompany } from './DriverCompany';
 import { ClockFlow } from './ClockFlow';
 import { flushQueue, queueAll, type PunchKind } from '../lib/clock';
 import { STATUS_LABEL, type Shift, type TripStatus } from '../lib/types';
+import { useOnTripsChanged } from './tripsChanged';
 
 interface TripRow {
   id: string; status: TripStatus; scheduled_departure: string;
@@ -36,6 +37,8 @@ export function DriverHome() {
   const trips = useQuery(async () => must(await supabase.from('trips')
     .select('id,status,scheduled_departure,vehicles(internal_number),services(code),service_departures(routes(name))')
     .or(`service_date.eq.${todayLocal()},status.eq.in_progress,and(scheduled_departure.gte.${dayStart.toISOString()},scheduled_departure.lt.${dayEnd.toISOString()})`).order('scheduled_departure')) as unknown as TripRow[], []);
+
+  useOnTripsChanged(() => { trips.reload(); shift.reload(); });
 
   // Marcaje (foto + ubicación): solo si la empresa configuró zonas; si no, la jornada se inicia y cierra como siempre.
   const zones = useQuery(async () => must(await supabase.from('clock_zones').select('id').eq('active', true).limit(1)) as { id: string }[], []);

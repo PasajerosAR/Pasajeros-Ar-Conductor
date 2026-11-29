@@ -62,7 +62,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error: e2 } = await supabase.auth.setSession({ access_token: tokens.access_token, refresh_token: tokens.refresh_token });
     return e2 ? bad : null;
   };
-  const signOut = async () => { await supabase.auth.signOut(); };
+  const signOut = async () => {
+    // el conductor avisa que se desconecta (deja de aparecer en línea para la central)
+    if (profile?.role === 'driver') await supabase.rpc('driver_offline').then(() => undefined, () => undefined);
+    await supabase.auth.signOut();
+  };
 
   return <Ctx.Provider value={{ loading: loading || (!!session && profileUid !== session.user.id), session, profile, blockedFeatures, signIn, signOut }}>{children}</Ctx.Provider>;
 }
