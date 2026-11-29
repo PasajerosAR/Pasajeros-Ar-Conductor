@@ -67,6 +67,8 @@ export function DriverHome() {
   }, [driverId]);
 
   const toggleShift = async () => {
+    // La salida (marcaje o cierre de jornada) no se puede hacer con un servicio activo
+    if (shift.data && (trips.data ?? []).some((trip) => trip.status === 'in_progress')) { setInfo(null); setError('Finalizá el servicio antes de marcar la salida.'); return; }
     if (clockRequired) { setError(null); setInfo(null); setClockKind(shift.data ? 'out' : 'in'); return; }
     setBusy(true); setError(null);
     const { error: e } = await supabase.rpc(shift.data ? 'end_shift' : 'start_shift');

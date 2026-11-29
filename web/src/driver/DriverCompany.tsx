@@ -14,6 +14,14 @@ export function DriverCompany() {
     ? must(await supabase.from('companies').select('name').eq('id', profile.company_id).maybeSingle()) as { name: string } | null
     : null, [profile?.company_id]);
   const [panel, setPanel] = useState<'inbox' | 'profile' | null>(null);
+  // Cerrar sesión solo sin servicio activo y sin jornada abierta (marcaje de salida hecho). Sin entrada marcada, puede cerrar.
+  const lock = useQuery(async () => {
+    const trip = must(await supabase.from('trips').select('id').eq('status', 'in_progress').limit(1)) as { id: string }[];
+    const shift = must(await supabase.from('shifts').select('id').is('ended_at', null).limit(1)) as { id: string }[];
+    return { trip: trip.length > 0, shift: shift.length > 0 };
+  }, [panel]);
+  const lockReason = lock.data?.trip ? 'Tenés un servicio activo. Finalizalo para poder cerrar sesión.'
+    : lock.data?.shift ? 'Tenés la jornada abierta. Marcá la salida para poder cerrar sesión.' : null;
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setTick((v) => v + 1), 30_000);
@@ -82,7 +90,9 @@ export function DriverCompany() {
             {profile?.phone && <><dt>Teléfono</dt><dd>{profile.phone}</dd></>}
             <dt>Empresa</dt><dd>{company.data?.name ?? '-'}</dd>
           </dl>
-          <button type="button" className="danger" onClick={signOut}>Cerrar sesión</button>
+          {lockReason && <div className="notice warn">{lockReason}</div>}
+          {!lockReason && lock.error && <div className="notice warn">No se pudo verificar el servicio. Revisá la conexión.</div>}
+          <button type="button" className="danger" disabled={lock.loading || lock.data === null || lockReason !== null} onClick={signOut}>Cerrar sesión</button>
         </div>
       )}
     </header>
