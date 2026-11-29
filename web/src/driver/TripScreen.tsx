@@ -94,13 +94,13 @@ export function TripScreen() {
   const [gpsSyncError, setGpsSyncError] = useState<string | null>(null);
   const [autoAdvancing, setAutoAdvancing] = useState(false);
   const lastGpsReport = useRef<{ tripId: string; requestedAt: number; recordedAt: number } | null>(null);
-  const arrivalCandidate = useRef<{ tripId: string; firstAt: number; firstPos: LatLng; lastFixAt: number; fixes: number } | null>(null);
+  const lastAutoTry = useRef(0);   // último intento de cambio automático (si falla, reintenta a los 5 s)
   const advanceAttempted = useRef<string | null>(null);
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
   useEffect(() => {
     setAutoAdvancing(false);
-    arrivalCandidate.current = null;
+    lastAutoTry.current = 0;
     advanceAttempted.current = null;
   }, [id]);
 
@@ -156,33 +156,17 @@ export function TripScreen() {
     if (!t || t.status !== 'in_progress' || !t.day_type || nextDeps.loading
       || !gps.pos || gps.error || gps.accuracyM === null || gps.timestamp === null
       || gps.accuracyM > 50 || Date.now() - gps.timestamp > 15_000 || gps.timestamp - Date.now() > 5_000) {
-      arrivalCandidate.current = null;
       return;
     }
 
     const upcoming = nextService;
     const destination = stops.data?.filter((stop) => stop.lat !== null && stop.lng !== null).at(-1);
-    if (!upcoming || upcoming.tomorrow || !destination || destination.lat === null || destination.lng === null) {
-      arrivalCandidate.current = null;
-      return;
-    }
+    if (!upcoming || upcoming.tomorrow || !destination || destination.lat === null || destination.lng === null) return;
 
-    const destinationDistance = distanceM(gps.pos, [destination.lat, destination.lng]);
-    if (destinationDistance > Math.max(50, gps.accuracyM * 1.5)) {
-      arrivalCandidate.current = null;
-      return;
-    }
-
-    const previous = arrivalCandidate.current;
-    if (!previous || previous.tripId !== t.id || gps.timestamp <= previous.lastFixAt
-      || distanceM(previous.firstPos, gps.pos) > 40) {
-      arrivalCandidate.current = { tripId: t.id, firstAt: gps.timestamp, firstPos: gps.pos, lastFixAt: gps.timestamp, fixes: 1 };
-      return;
-    }
-
-    previous.lastFixAt = gps.timestamp;
-    previous.fixes += 1;
-    if (previous.fixes < 2 || gps.timestamp - previous.firstAt < 15_000 || advanceAttempted.current === t.id) return;
+    // Llegada: a 50 m o menos de la última parada, con una sola lectura buena; no importa si se maniobra ni si hay pasajeros a bordo.
+    if (distanceM(gps.pos, [destination.lat, destination.lng]) > 50) return;
+    if (advanceAttempted.current === t.id || Date.now() - lastAutoTry.current < 5_000) return;
+    lastAutoTry.current = Date.now();
 
     advanceAttempted.current = t.id;
     setAutoAdvancing(true);
@@ -195,6 +179,7 @@ export function TripScreen() {
       .then(({ data, error: advanceError }) => {
         setAutoAdvancing(false);
         if (advanceError) {
+          advanceAttempted.current = null;   // reintenta solo
           setError(friendly(advanceError));
           return;
         }
@@ -202,6 +187,7 @@ export function TripScreen() {
       })
       .catch((advanceError: unknown) => {
         setAutoAdvancing(false);
+        advanceAttempted.current = null;
         setError(friendly(advanceError));
       });
   }, [t?.id, t?.status, t?.day_type, t?.service_departures?.route_id, t?.service_date,
@@ -641,6 +627,7 @@ export function TripScreen() {
             punctualityMinutes={mins}
             punctualityState={state}
             turn={turn}
+            nextStop={next ? { position: (stops.data ?? []).find((s) => s.id === next.id)?.position ?? 0, name: next.name, up: expUp(next.id), down: expDown(next.id) } : null}
           />}
 
           {incOpen && !blocked('incidents') && (

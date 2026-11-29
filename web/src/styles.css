@@ -2511,3 +2511,42 @@ tr.sel-row {
   filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7);
 }
 .driver-shell[data-theme="dark"] .route-map-canvas.leaflet-container { background: #1f2630; }
+
+/* GPS en pantalla completa: cajas de tamaño fijo (los números cambian pero nada se mueve) y panel de próxima parada */
+.route-map-view.fullscreen .route-map-speed { width: 138px; justify-content: center; }
+.route-map-view.fullscreen .route-map-speed > div { width: 88px; justify-content: flex-start; }
+.route-map-view.fullscreen .route-map-speed strong { display: inline-block; min-width: 3ch; text-align: right; }
+.route-map-view.fullscreen .route-map-punctuality { width: 96px; justify-content: center; }
+.route-map-view.fullscreen .route-map-punctuality > span:last-child { display: block; width: 100%; max-width: none; text-align: center; font-variant-numeric: tabular-nums; }
+.route-map-view.fullscreen .route-map-punctuality:not(.early):not(.on_time):not(.late) { width: 96px; }
+.route-map-view.fullscreen .route-map-punctuality:not(.early):not(.on_time):not(.late) > span { font-size: 11px; line-height: 1.15; }
+/* adelanto/atraso: los números siempre en blanco (el color del estado queda en el punto) */
+.driver-app .route-map-punctuality.early,
+.driver-app .route-map-punctuality.late,
+.driver-app .route-map-punctuality.on_time { color: #fff; }
+.route-map-nextstop {
+  position: absolute;
+  z-index: 1100;
+  left: calc(max(12px, env(safe-area-inset-left)) + 80px);
+  right: calc(max(12px, env(safe-area-inset-right)) + 86px);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  padding: 8px 10px;
+  border: 1px solid var(--driver-panel-border);
+  border-radius: 14px;
+  background: var(--driver-panel-bg);
+  color: var(--driver-text);
+  box-shadow: 0 2px 8px #0004;
+  pointer-events: none;
+}
+.route-map-nextstop-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--driver-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.route-map-nextstop-head time { color: var(--driver-text); font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.route-map-nextstop-name { display: flex; align-items: flex-start; gap: 6px; min-height: 34px; }
+.route-map-nextstop-name svg { width: 15px; height: 20px; flex: none; margin-top: 1px; }
+.route-map-nextstop-name b { font-size: 15px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.route-map-nextstop-counts { display: flex; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 5px; border-top: 1px solid var(--driver-panel-border); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.route-map-nextstop-counts .up { color: var(--driver-up); }
+.route-map-nextstop-counts .down { color: var(--driver-late); }

@@ -18,6 +18,7 @@ interface Props {
   punctualityMinutes?: number | null;
   punctualityState?: 'early' | 'on_time' | 'late' | null;
   turn?: TurnNotice | null;
+  nextStop?: { position: number; name: string; up: number; down: number } | null;   // panel de próxima parada (solo pantalla completa)
 }
 
 const FOLLOW_ZOOM = 16;
@@ -31,7 +32,7 @@ const arrowHtml = () =>
 export function RouteMap({
   stops, path, highlightId, height = 320, pos = null, heading = null, speedKmh = null,
   punctualityText = 'Buscando señal GPS', punctualityMinutes = null, punctualityState = null,
-  turn = null
+  turn = null, nextStop = null
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -47,7 +48,15 @@ export function RouteMap({
   const followStarted = useRef(false);
   const lastHeading = useRef<number | null>(null);
   const displayPos = useRef<[number, number] | null>(null);
+  const [now, setNow] = useState(() => new Date());
   const fitted = useRef('');        // recorrido ya encuadrado
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    setNow(new Date());
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, [fullscreen]);
 
   useEffect(() => {
     if (!el.current) return;
@@ -253,6 +262,24 @@ export function RouteMap({
             <div className={`route-map-punctuality${punctualityState ? ` ${punctualityState}` : ''}`}>
               <span>{punctualityMinutes === null ? punctualityText : `${formatSigned(punctualityMinutes)} `}</span>
             </div>
+          </div>
+          <div className="route-map-nextstop" role="group" aria-label="Próxima parada">
+            <div className="route-map-nextstop-head">
+              <span>Próxima parada</span>
+              <time dateTime={now.toISOString()}>{now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time>
+            </div>
+            {nextStop ? (
+              <>
+                <div className="route-map-nextstop-name">
+                  <svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 39C15 39 2 24 2 14a13 13 0 0 1 26 0c0 10-13 25-13 25z" fill="#e53935" stroke="#fff" strokeWidth="2" /><circle cx="15" cy="14" r="5" fill="#fff" /></svg>
+                  <b>{nextStop.position}. {nextStop.name}</b>
+                </div>
+                <div className="route-map-nextstop-counts">
+                  <span className="up">▲ {nextStop.up} suben</span>
+                  <span className="down">▼ {nextStop.down} bajan</span>
+                </div>
+              </>
+            ) : <div className="route-map-nextstop-name"><b>Sin paradas pendientes</b></div>}
           </div>
         </>
       )}
