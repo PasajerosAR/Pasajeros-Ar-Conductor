@@ -21,6 +21,7 @@ import { TestQrs } from './driver/TestQrs';
 import { DriverThemeProvider } from './driver/DriverTheme';
 import { GpsGuard } from './driver/GpsGuard';
 import { DeviceStatusBar } from './driver/DeviceStatusBar';
+import { DriverPresence } from './driver/DriverPresence';
 
 const DRIVER_ONLY = import.meta.env.MODE === 'driver';
 
@@ -76,6 +77,7 @@ export function App() {
     const routes = (
       <DriverThemeProvider>
         {DRIVER_ONLY && <DeviceStatusBar />}
+        <DriverPresence />
         <Routes>
           <Route path="/conductor" element={<DriverHome />} />
           <Route path="/conductor/iniciar" element={<StartService />} />
