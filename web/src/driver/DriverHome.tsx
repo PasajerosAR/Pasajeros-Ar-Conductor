@@ -38,12 +38,11 @@ export function DriverHome() {
     .select('id,status,scheduled_departure,vehicles(internal_number),services(code),service_departures(routes(name))')
     .or(`service_date.eq.${todayLocal()},status.eq.in_progress,and(scheduled_departure.gte.${dayStart.toISOString()},scheduled_departure.lt.${dayEnd.toISOString()})`).order('scheduled_departure')) as unknown as TripRow[], []);
 
-  useOnTripsChanged(() => { trips.reload(); shift.reload(); });
-
   // Marcaje (foto + ubicación): solo si la empresa configuró zonas; si no, la jornada se inicia y cierra como siempre.
   const zones = useQuery(async () => must(await supabase.from('clock_zones').select('id').eq('active', true).limit(1)) as { id: string }[], []);
   const clockRequired = (zones.data ?? []).length > 0 && !blockedFeatures.includes('clock');   // el administrador general puede apagar el marcaje
   const punches = useQuery(async () => must(await supabase.from('shift_punches').select('id,kind,server_at,zone_name,inside,delayed').order('server_at', { ascending: false }).limit(6)) as PunchRow[], []);
+  useOnTripsChanged(() => { trips.reload(); shift.reload(); punches.reload(); });
   const [clockKind, setClockKind] = useState<PunchKind | null>(null);
   const [pending, setPending] = useState(0);
   const [info, setInfo] = useState<string | null>(null);

@@ -22,18 +22,26 @@ export function DriverPresence() {
       );
     };
     ping();
-    // la central puede asignarle o finalizarle un servicio: los cambios de SUS viajes llegan en vivo (Realtime) y las pantallas se refrescan
+    // La central le da una orden (inicio/fin de servicio, marcaje): la base marca driver_presence.refresh_at y llega en vivo (Realtime).
+    // Los avisos de posición no cambian ese valor, por eso la app solo se actualiza cuando hay una orden.
     let channel: ReturnType<typeof supabase.channel> | null = null;
+    let lastRefresh: string | null = null;
     void supabase.auth.getUser().then(({ data }) => {
       const uid = data.user?.id;
       if (stopped || !uid) return;
-      channel = supabase.channel(`driver-trips-${uid}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `driver_id=eq.${uid}` }, () => notifyTripsChanged())
-        .subscribe();
+      channel = supabase.channel(`driver-orders-${uid}`)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'driver_presence', filter: `driver_id=eq.${uid}` }, (payload) => {
+          const next = (payload.new as { refresh_at?: string | null }).refresh_at ?? null;
+          if (next && next !== lastRefresh) { lastRefresh = next; notifyTripsChanged(); }
+        })
+        .subscribe((status) => {
+          if (status !== 'SUBSCRIBED') return;
+          void supabase.from('driver_presence').select('refresh_at').eq('driver_id', uid).maybeSingle()
+            .then(({ data: row }) => { const cur = (row as { refresh_at?: string | null } | null)?.refresh_at ?? null; if (cur && !lastRefresh) lastRefresh = cur; }, () => undefined);
+        });
     });
-    // respaldo por si el canal en vivo se cae: con cada aviso de presencia también se vuelve a consultar
-    const timer = window.setInterval(() => { ping(); notifyTripsChanged(); }, PING_MS);
-    const onVisible = () => { if (document.visibilityState === 'visible') { ping(); notifyTripsChanged(); } };
+    const timer = window.setInterval(ping, PING_MS);
+    const onVisible = () => { if (document.visibilityState === 'visible') ping(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { stopped = true; if (channel) void supabase.removeChannel(channel); window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
