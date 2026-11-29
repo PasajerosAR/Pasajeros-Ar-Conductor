@@ -277,8 +277,8 @@ export function RouteMap({
                   <b>{nextStop.position}. {nextStop.name}</b>
                 </div>
                 <div className="route-map-nextstop-counts">
-                  <span className="up">▲ {nextStop.up} suben</span>
-                  <span className="down">▼ {nextStop.down} bajan</span>
+                  <span className="up">↑ {nextStop.up}</span>
+                  <span className="down">↓ {nextStop.down}</span>
                 </div>
               </>
             ) : <div className="route-map-nextstop-name"><b>Sin paradas pendientes</b></div>}

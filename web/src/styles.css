@@ -2562,11 +2562,11 @@ tr.sel-row {
   pointer-events: none;
 }
 .route-map-nextstop-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--driver-muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0; white-space: nowrap; }
-.route-map-nextstop-head time { color: var(--driver-text); font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.route-map-nextstop-head time { color: var(--driver-text); font-size: 16px; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .route-map-nextstop-name { display: flex; align-items: flex-start; gap: 6px; min-height: 34px; }
 .route-map-nextstop-name svg { width: 15px; height: 20px; flex: none; margin-top: 1px; }
 .route-map-nextstop-name b { font-size: 15px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.route-map-nextstop-counts { display: flex; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 5px; border-top: 1px solid var(--driver-panel-border); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.route-map-nextstop-counts { display: flex; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 5px; border-top: 1px solid var(--driver-panel-border); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* mismos colores que el resto de la app */
 .route-map-nextstop-counts .up { color: var(--driver-board); }
 .route-map-nextstop-counts .down { color: var(--driver-alight); }

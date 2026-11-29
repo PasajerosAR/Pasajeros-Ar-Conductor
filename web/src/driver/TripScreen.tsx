@@ -490,8 +490,8 @@ export function TripScreen() {
                 <div className="driver-trip-stop-name">{next.name}</div>
                 {(tickets.data?.length ?? 0) > 0 && (
                   <div className="driver-passenger-flow" style={{ marginTop: 6 }} aria-label="Previsto en la próxima parada">
-                    <span className="driver-up-count">▲ {toBoard(next.id)}<span className="muted muted07"></span></span>
-                    <span className="driver-down-count">▼ {expDown(next.id)}<span className="muted muted08"></span></span>
+                    <span className="driver-up-count">↑ {toBoard(next.id)}<span className="muted muted07"></span></span>
+                    <span className="driver-down-count">↓ {expDown(next.id)}<span className="muted muted08"></span></span>
                   </div>
                 )}
               </>
@@ -541,8 +541,8 @@ export function TripScreen() {
           </label>
 
           <div className="driver-passenger-flow" aria-label="Registrados en esta parada">
-            <span className="driver-up-count">▲ {upHere}{expUp(stopId) > 0 && ` de ${expUp(stopId)}`}<span className="muted muted17"> subieron</span></span>
-            <span className="driver-down-count">▼ {downHere}{expDown(stopId) > 0 && ` de ${expDown(stopId)}`}<span className="muted muted18"> bajaron</span></span>
+            <span className="driver-up-count">↑ {upHere}{expUp(stopId) > 0 && ` de ${expUp(stopId)}`}<span className="muted muted17"> subieron</span></span>
+            <span className="driver-down-count">↓ {downHere}{expDown(stopId) > 0 && ` de ${expDown(stopId)}`}<span className="muted muted18"> bajaron</span></span>
           </div>
 
           {override && override.for === suggested && (
@@ -560,8 +560,8 @@ export function TripScreen() {
                     onClick={() => setOverride({ stop: s.id, for: suggested })}>
                     <span className="driver-stop-summary-name">{s.position}. {s.name}</span>
                     <span className="driver-stop-summary-counts">
-                      <span className="driver-up-count">▲ {up}{expUp(s.id) > 0 && `/${expUp(s.id)}`}</span>
-                      <span className="driver-down-count">▼ {down}{expDown(s.id) > 0 && `/${expDown(s.id)}`}</span>
+                      <span className="driver-up-count">↑ {up}{expUp(s.id) > 0 && `/${expUp(s.id)}`}</span>
+                      <span className="driver-down-count">↓ {down}{expDown(s.id) > 0 && `/${expDown(s.id)}`}</span>
                     </span>
                   </button>
                 );
