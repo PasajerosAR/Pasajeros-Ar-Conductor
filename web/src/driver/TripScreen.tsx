@@ -11,6 +11,7 @@ import { type TimedStop } from '../lib/tripProgress';
 import { liveProgress, type LiveStop } from '../lib/gpsProgress';
 import type { LatLng } from '../lib/routePath';
 import { useGps } from './useGps';
+import { useOnTripsChanged } from './tripsChanged';
 import { RouteMap } from './RouteMap';
 import { nextTurn, prepare, type Maneuver, type Prepared, type TurnNotice } from '../lib/turnGuide';
 import { endTripConfirm } from './endTrip';
@@ -101,6 +102,7 @@ export function TripScreen() {
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
   useEffect(() => {
     setAutoAdvancing(false);
+    setError(null);
     lastAutoTry.current = 0;
     advanceAttempted.current = null;
   }, [id]);
@@ -109,6 +111,14 @@ export function TripScreen() {
     .select('id,service_id,service_date,day_type,status,scheduled_departure,started_at,ended_at,layout_id,services(code),service_departures(route_id,routes(name,path,maneuvers)),vehicles(internal_number)')
     .eq('id', id).maybeSingle()) as unknown as TripDetail | null, [id]);
   const t = trip.data;
+  useOnTripsChanged(trip.reload);   // la central puede finalizarlo: la pantalla se entera
+  // Al terminar el viaje (por el conductor o por la central) se cierra esta pantalla y se vuelve a "Iniciar servicio".
+  const wasInProgress = useRef<string | null>(null);
+  useEffect(() => {
+    if (!t || t.id !== id) return;
+    if (t.status === 'in_progress') wasInProgress.current = t.id;
+    else if (t.status === 'completed' && wasInProgress.current === t.id) navigate('/conductor/iniciar', { replace: true });
+  }, [t?.id, t?.status, id, navigate]);
   const routeId = trip.data?.service_departures?.route_id;
   const stops = useQuery(async () => routeId
     ? must(await supabase.from('route_stops').select('*').eq('route_id', routeId).order('position')) as RouteStop[]
@@ -154,7 +164,7 @@ export function TripScreen() {
 
   const gps = useGps(t?.status === 'in_progress');
   useEffect(() => {
-    if (!t || t.status !== 'in_progress' || !t.day_type || nextDeps.loading
+    if (!t || t.id !== id || t.status !== 'in_progress' || !t.day_type || nextDeps.loading
       || !gps.pos || gps.error || gps.accuracyM === null || gps.timestamp === null
       || gps.accuracyM > 50 || Date.now() - gps.timestamp > 15_000 || gps.timestamp - Date.now() > 5_000) {
       return;
@@ -180,6 +190,11 @@ export function TripScreen() {
       .then(({ data, error: advanceError }) => {
         setAutoAdvancing(false);
         if (advanceError) {
+          if (errorCode(advanceError) === 'INVALID_STATE') {   // el viaje ya cambió de estado (se cerró o avanzó): solo se vuelve a leer
+            advanceAttempted.current = t.id;
+            trip.reload();
+            return;
+          }
           advanceAttempted.current = null;   // reintenta solo
           setError(friendly(advanceError));
           return;
@@ -632,6 +647,7 @@ export function TripScreen() {
             highlightId={next?.id ?? null}
             pos={gps.pos}
             heading={gps.heading}
+            weakSignal={gps.weak}
             speedKmh={gpsFixAt !== null && gpsFixAt >= -30_000 && gpsFixAt <= 10_000 ? gps.speedKmh : null}
             punctualityText={mins === null ? gpsMessage : formatPunctuality(mins, beforeDeparture)}
             punctualityMinutes={mins}

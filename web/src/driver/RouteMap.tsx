@@ -14,6 +14,7 @@ interface Props {
   pos?: [number, number] | null;   // posición de la unidad (flecha)
   heading?: number | null;        // rumbo en grados
   speedKmh?: number | null;
+  weakSignal?: boolean;           // el GPS da lecturas imprecisas
   punctualityText?: string;
   punctualityMinutes?: number | null;
   punctualityState?: 'early' | 'on_time' | 'late' | null;
@@ -30,7 +31,7 @@ const arrowHtml = () =>
 
 // Mapa de solo lectura: recorrido por calles, paradas con pin rojo (la próxima, más grande y oscura) y la flecha de la unidad. Por defecto sigue a la unidad con zoom cercano.
 export function RouteMap({
-  stops, path, highlightId, height = 320, pos = null, heading = null, speedKmh = null,
+  stops, path, highlightId, height = 320, pos = null, heading = null, speedKmh = null, weakSignal = false,
   punctualityText = 'Buscando señal GPS', punctualityMinutes = null, punctualityState = null,
   turn = null, nextStop = null
 }: Props) {
@@ -191,7 +192,7 @@ export function RouteMap({
         } else {
           const center = m.getCenter();
           if (distanceM([center.lat, center.lng], pos) >= FOLLOW_PAN_METERS) {
-            m.panTo(pos, { animate: true, duration: 0.35 });
+            m.panTo(displayPos.current ?? pos, { animate: false });   // sin animación: con el mapa girando producía tirones
           }
         }
         if (rotationFollow && heading !== null && Number.isFinite(heading)) {
@@ -249,6 +250,7 @@ export function RouteMap({
 
   return (
     <div className={`route-map-view${fullscreen ? ' fullscreen' : ''}`}>
+      {weakSignal && pos && <div role="status" style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 1100, padding: '3px 10px', borderRadius: 999, background: 'rgba(120,53,15,.92)', color: '#fff', fontSize: 12, fontWeight: 700, pointerEvents: 'none' }}>Señal GPS débil</div>}
       {fullscreen && (
         <>
           <div className="route-map-navigation-status" role="group" aria-label="Velocidad y puntualidad GPS">

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LatLng } from '../lib/routePath';
+import { acceptFix } from '../lib/gpsFilter';
+import { logGpsFix } from '../lib/gpsLog';
+import { distanceM } from '../lib/tripPlan';
 import { courseBetween, smoothHeading, smoothSpeed, speedKmhBetween, type HeadingFix } from '../lib/gpsHeading';
 
 export interface GpsState {
@@ -8,12 +11,15 @@ export interface GpsState {
   speedKmh: number | null;
   accuracyM: number | null;
   timestamp: number | null;
+  weak: boolean;                // llegan lecturas, pero imprecisas: se conserva la última buena
   error: 'denied' | 'unavailable' | 'timeout' | null;   // timeout: sin señal por el momento (no es un GPS apagado)
 }
 
 // La posición del teléfono se usa en pantalla y, al validar un QR, como dato transitorio; no se guarda.
 export function useGps(active: boolean): GpsState {
-  const [state, setState] = useState<GpsState>({ pos: null, heading: null, speedKmh: null, accuracyM: null, timestamp: null, error: null });
+  const [state, setState] = useState<GpsState>({ pos: null, heading: null, speedKmh: null, accuracyM: null, timestamp: null, weak: false, error: null });
+  const lastGood = useRef<HeadingFix | null>(null);
+  const jumps = useRef(0);
   const headingAnchor = useRef<HeadingFix | null>(null);
   const speedAnchor = useRef<HeadingFix | null>(null);
   const filteredHeading = useRef<number | null>(null);
@@ -24,14 +30,25 @@ export function useGps(active: boolean): GpsState {
       speedAnchor.current = null;
       filteredHeading.current = null;
       filteredSpeed.current = null;
-      setState({ pos: null, heading: null, speedKmh: null, accuracyM: null, timestamp: null, error: null });
+      lastGood.current = null;
+      jumps.current = 0;
+      setState({ pos: null, heading: null, speedKmh: null, accuracyM: null, timestamp: null, weak: false, error: null });
       return;
     }
-    if (!('geolocation' in navigator)) { setState({ pos: null, heading: null, speedKmh: null, accuracyM: null, timestamp: null, error: 'unavailable' }); return; }
+    if (!('geolocation' in navigator)) { setState({ pos: null, heading: null, speedKmh: null, accuracyM: null, timestamp: null, weak: false, error: 'unavailable' }); return; }
     const id = navigator.geolocation.watchPosition(
       (p) => {
         const pos: LatLng = [p.coords.latitude, p.coords.longitude];
         const fix = { pos, timestamp: p.timestamp, accuracyM: p.coords.accuracy };
+        // Solo se usan lecturas buenas: sin esto, una lectura de red/wifi corrida movía el mapa y la brújula.
+        const verdict = acceptFix(lastGood.current, fix, jumps.current);
+        logGpsFix(verdict.ok ? 'ok' : verdict.reason, fix.accuracyM, lastGood.current ? distanceM(lastGood.current.pos, pos) : null, p.timestamp);
+        jumps.current = verdict.jumps;
+        if (!verdict.ok) {
+          if (verdict.reason === 'weak') setState((previous) => (previous.weak ? previous : { ...previous, weak: true }));
+          return;
+        }
+        lastGood.current = fix;
         if (fix.accuracyM <= 50) {
           if (!headingAnchor.current) {
             headingAnchor.current = fix;
@@ -60,6 +77,7 @@ export function useGps(active: boolean): GpsState {
           speedKmh: filteredSpeed.current ?? previous.speedKmh,
           accuracyM: p.coords.accuracy,
           timestamp: p.timestamp,
+          weak: false,
           error: null
         }));
       },

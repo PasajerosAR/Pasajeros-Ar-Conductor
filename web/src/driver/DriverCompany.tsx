@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { must, useQuery } from '../lib/useQuery';
 import { useAuth } from '../auth/AuthProvider';
 import { DriverThemeToggle } from './DriverTheme';
+import { clearGpsLog, getGpsLog } from '../lib/gpsLog';
 
 interface Msg { id: string; level: 'info' | 'important' | 'urgent'; body: string; created_at: string }
 const LEVEL: Record<Msg['level'], string> = { info: 'Informativo', important: 'Importante', urgent: 'Urgente' };
@@ -10,6 +11,7 @@ const hhmm = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-di
 
 export function DriverCompany() {
   const { profile, signOut } = useAuth();
+  const [gpsLog, setGpsLog] = useState<string | null>(null);
   const company = useQuery(async () => profile?.company_id
     ? must(await supabase.from('companies').select('name').eq('id', profile.company_id).maybeSingle()) as { name: string } | null
     : null, [profile?.company_id]);
@@ -90,6 +92,16 @@ export function DriverCompany() {
             {profile?.phone && <><dt>Teléfono</dt><dd>{profile.phone}</dd></>}
             <dt>Empresa</dt><dd>{company.data?.name ?? '-'}</dd>
           </dl>
+          <details onToggle={(e) => setGpsLog((e.currentTarget as HTMLDetailsElement).open ? getGpsLog() : null)}>
+            <summary>Diagnóstico GPS</summary>
+            {gpsLog !== null && (
+              <>
+                <textarea readOnly rows={8} value={gpsLog || 'Sin lecturas registradas.'} style={{ width: '100%', fontSize: 11 }} />
+                <button type="button" onClick={() => { void navigator.clipboard?.writeText(gpsLog); }}>Copiar</button>{' '}
+                <button type="button" onClick={() => { clearGpsLog(); setGpsLog(''); }}>Borrar</button>
+              </>
+            )}
+          </details>
           {lockReason && <div className="notice warn">{lockReason}</div>}
           {!lockReason && lock.error && <div className="notice warn">No se pudo verificar el servicio. Revisá la conexión.</div>}
           <button type="button" className="danger" disabled={lock.loading || lock.data === null || lockReason !== null} onClick={signOut}>Cerrar sesión</button>
