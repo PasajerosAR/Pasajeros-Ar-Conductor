@@ -144,7 +144,7 @@ export function TripScreen() {
     : [];
   const scheduleNow = t ? serviceScheduleReferenceTime(t.service_date, t.scheduled_departure, now) : now;
   const automaticNext = nextOptions.length
-    ? nextDeparture(nextOptions, t?.service_departures?.route_id, scheduleNow, t?.service_date)
+    ? nextDeparture(nextOptions, t?.service_departures?.route_id, scheduleNow, t?.service_date, t ? new Date(t.scheduled_departure) : undefined)
     : null;
   const nextService = automaticNext;
   const nextRouteName = (routeId: string) => routeNames.data?.find((route) => route.id === routeId)?.name ?? '';

@@ -31,6 +31,16 @@ describe('siguiente salida del servicio', () => {
     expect(r?.minutes).toBe(50);
     expect(r?.tomorrow).toBe(false);
   });
+  it('con el horario del viaje actual sigue el orden de las vueltas aunque el reloj vaya adelantado', () => {
+    const sixTripsOrdered = [
+      { id: 'i1', route_id: 'ida', departure_time: '07:00:00' }, { id: 'v1', route_id: 'vuelta', departure_time: '08:15:00' },
+      { id: 'i2', route_id: 'ida', departure_time: '09:30:00' }, { id: 'v2', route_id: 'vuelta', departure_time: '10:45:00' }
+    ];
+    // llegó a las 09:35 de un viaje de las 08:15 (vuelta): sigue la ida de las 09:30, no la de las 12:00
+    expect(nextDeparture(sixTripsOrdered, 'vuelta', at(9, 35), undefined, at(8, 15))?.dep.id).toBe('i2');
+    // viaje de las 09:30 que arrancó a las 07:56: sigue la vuelta de las 10:45, no la de las 08:15
+    expect(nextDeparture(sixTripsOrdered, 'ida', at(7, 57), undefined, at(9, 30))?.dep.id).toBe('v2');
+  });
   it('usa la fecha del servicio cuando se simula un viaje programado para mañana', () => {
     const now = new Date(2026, 10, 13, 15, 10, 0);
     const scheduled = new Date(2026, 10, 14, 6, 0, 0);

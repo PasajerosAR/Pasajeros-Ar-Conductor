@@ -30,11 +30,18 @@ export function serviceScheduleReferenceTime(serviceDate: string, scheduledDepar
 }
 
 // Siguiente salida del servicio después de terminar un viaje: prefiere el sentido contrario (la vuelta).
-// Toma la más próxima que todavía esté dentro de la ventana de inicio; si no queda ninguna hoy, la primera de mañana.
-export function nextDeparture<T extends NextDep>(deps: T[], currentRouteId: string | undefined, now: Date, serviceDate?: string): { dep: T; minutes: number; tomorrow: boolean } | null {
+// Con `afterDeparture` (horario programado del viaje actual) toma la primera salida programada posterior a ese viaje,
+// sin importar el reloj: así un viaje adelantado o atrasado no se salta ni repite vueltas.
+// Sin ese dato (o si no queda ninguna posterior) toma la más próxima por reloj dentro de la ventana de inicio; si no queda ninguna hoy, la primera de mañana.
+export function nextDeparture<T extends NextDep>(deps: T[], currentRouteId: string | undefined, now: Date, serviceDate?: string, afterDeparture?: Date): { dep: T; minutes: number; tomorrow: boolean } | null {
   const opposite = deps.filter((d) => d.route_id !== currentRouteId);
   const pool = opposite.length ? opposite : deps;
   const timed = pool.map((dep) => ({ dep, minutes: minutesToDeparture(dep.departure_time, now, serviceDate, dep.next_day) }));
+  if (afterDeparture) {
+    const afterMinutes = Math.round((afterDeparture.getTime() - now.getTime()) / 60000);
+    const following = timed.filter((item) => item.minutes > afterMinutes).sort((a, b) => a.minutes - b.minutes)[0];
+    if (following) return { ...following, tomorrow: false };
+  }
   const upcoming = timed.filter((item) => item.minutes >= 0).sort((a, b) => a.minutes - b.minutes)[0];
   if (upcoming) return { ...upcoming, tomorrow: false };
 
