@@ -164,7 +164,7 @@ export function TripScreen() {
 
   const gps = useGps(t?.status === 'in_progress');
   useEffect(() => {
-    if (!t || t.id !== id || t.status !== 'in_progress' || !t.day_type || nextDeps.loading
+    if (!t || t.id !== id || t.status !== 'in_progress' || !t.day_type || nextDeps.loading || stops.loading
       || !gps.pos || gps.error || gps.accuracyM === null || gps.timestamp === null
       || gps.accuracyM > 50 || Date.now() - gps.timestamp > 15_000 || gps.timestamp - Date.now() > 5_000) {
       return;
@@ -173,6 +173,13 @@ export function TripScreen() {
     const upcoming = nextService;
     const destination = stops.data?.filter((stop) => stop.lat !== null && stop.lng !== null).at(-1);
     if (!upcoming || upcoming.tomorrow || !destination || destination.lat === null || destination.lng === null) return;
+
+    // Nunca se encadena solo: el viaje tiene que llevar al menos 2 minutos iniciado y la próxima salida tiene que ser posterior en el horario.
+    if (!t.started_at || Date.now() - new Date(t.started_at).getTime() < 120_000) return;
+    const [upHour, upMinute] = upcoming.dep.departure_time.split(':').map(Number);
+    const [upYear, upMonth, upDay] = t.service_date.split('-').map(Number);
+    const upcomingAt = new Date(upYear, upMonth - 1, upDay + (upcoming.dep.next_day ? 1 : 0), upHour, upMinute);
+    if (upcomingAt.getTime() <= new Date(t.scheduled_departure).getTime()) return;
 
     // Llegada: a 50 m o menos de la última parada, con una sola lectura buena; no importa si se maniobra ni si hay pasajeros a bordo.
     if (distanceM(gps.pos, [destination.lat, destination.lng]) > 50) return;
@@ -207,7 +214,8 @@ export function TripScreen() {
         setError(friendly(advanceError));
       });
   }, [t?.id, t?.status, t?.day_type, t?.service_departures?.route_id, t?.service_date,
-    nextDeps.data, nextDeps.loading, stops.data, gps.pos, gps.accuracyM, gps.timestamp, gps.error,
+    t?.started_at, t?.scheduled_departure,
+    nextDeps.data, nextDeps.loading, stops.data, stops.loading, gps.pos, gps.accuracyM, gps.timestamp, gps.error,
     nextService?.dep.id, nextService?.tomorrow, now, navigate]);
   useEffect(() => {
     if (blockedFeatures.includes('gps')) return;   // la empresa no tiene seguimiento GPS: no se envía la posición
