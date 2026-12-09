@@ -92,6 +92,7 @@ export function DriverCompany() {
             {profile?.phone && <><dt>Teléfono</dt><dd>{profile.phone}</dd></>}
             <dt>Empresa</dt><dd>{company.data?.name ?? '-'}</dd>
           </dl>
+          <div className="muted" style={{ fontSize: 12 }}>Versión de la app: {__BUILD_INFO__}</div>
           <details onToggle={(e) => setGpsLog((e.currentTarget as HTMLDetailsElement).open ? getGpsLog() : null)}>
             <summary>Diagnóstico GPS</summary>
             {gpsLog !== null && (

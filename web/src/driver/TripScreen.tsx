@@ -203,7 +203,7 @@ export function TripScreen() {
             return;
           }
           advanceAttempted.current = null;   // reintenta solo
-          setError(friendly(advanceError));
+          if (errorCode(advanceError) !== 'TOO_SOON') setError(friendly(advanceError));   // el freno del servidor no es un error: espera
           return;
         }
         navigate(`/conductor/viaje/${(data as { id: string }).id}`, { replace: true });
