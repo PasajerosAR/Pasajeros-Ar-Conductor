@@ -94,6 +94,10 @@ export function TripScreen() {
   const [countConfirmation, setCountConfirmation] = useState<{ kind: 'board' | 'alight'; quantity: number } | null>(null);
   const [gpsSyncError, setGpsSyncError] = useState<string | null>(null);
   const [autoAdvancing, setAutoAdvancing] = useState(false);
+  // Pantalla de aviso al cambiar de vuelta: nombra la vuelta que empieza y espera unos segundos antes de abrirla.
+  const [changing, setChanging] = useState<{ route: string; time: string } | null>(null);
+  const changeTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (changeTimer.current !== null) window.clearTimeout(changeTimer.current); }, []);
   const lastGpsReport = useRef<{ tripId: string; requestedAt: number; recordedAt: number } | null>(null);
   const lastNext = useRef<{ tripId: string; id: string; name: string; scheduled: Date } | null>(null);   // última próxima parada marcada por el GPS
   const lastAutoTry = useRef(0);   // último intento de cambio automático (si falla, reintenta a los 5 s)
@@ -102,6 +106,7 @@ export function TripScreen() {
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
   useEffect(() => {
     setAutoAdvancing(false);
+    setChanging(null);
     setError(null);
     lastAutoTry.current = 0;
     advanceAttempted.current = null;
@@ -115,10 +120,10 @@ export function TripScreen() {
   // Al terminar el viaje (por el conductor o por la central) se cierra esta pantalla y se vuelve a "Iniciar servicio".
   const wasInProgress = useRef<string | null>(null);
   useEffect(() => {
-    if (!t || t.id !== id) return;
+    if (!t || t.id !== id || changing) return;
     if (t.status === 'in_progress') wasInProgress.current = t.id;
     else if (t.status === 'completed' && wasInProgress.current === t.id) navigate('/conductor/iniciar', { replace: true });
-  }, [t?.id, t?.status, id, navigate]);
+  }, [t?.id, t?.status, id, navigate, changing]);
   const routeId = trip.data?.service_departures?.route_id;
   const stops = useQuery(async () => routeId
     ? must(await supabase.from('route_stops').select('*').eq('route_id', routeId).order('position')) as RouteStop[]
@@ -148,6 +153,11 @@ export function TripScreen() {
     : null;
   const nextService = automaticNext;
   const nextRouteName = (routeId: string) => routeNames.data?.find((route) => route.id === routeId)?.name ?? '';
+  const CHANGE_SCREEN_MS = 5_000;
+  const showChange = (newTripId: string, dep: { route_id: string; departure_time: string }) => {
+    setChanging({ route: nextRouteName(dep.route_id), time: dep.departure_time.slice(0, 5) });
+    changeTimer.current = window.setTimeout(() => navigate(`/conductor/viaje/${newTripId}`, { replace: true }), CHANGE_SCREEN_MS);
+  };
   const nextOrigin = useQuery(async () => nextService && !nextService.tomorrow
     ? must(await supabase.from('route_stops').select('name').eq('route_id', nextService.dep.route_id).eq('position', 1).maybeSingle()) as { name: string } | null
     : null, [nextService?.dep.route_id, nextService?.tomorrow]);
@@ -206,7 +216,7 @@ export function TripScreen() {
           if (errorCode(advanceError) !== 'TOO_SOON') setError(friendly(advanceError));   // el freno del servidor no es un error: espera
           return;
         }
-        navigate(`/conductor/viaje/${(data as { id: string }).id}`, { replace: true });
+        showChange((data as { id: string }).id, upcoming.dep);
       })
       .catch((advanceError: unknown) => {
         setAutoAdvancing(false);
@@ -315,7 +325,7 @@ export function TripScreen() {
         window.alert(`No se pudo cambiar de sentido: ${friendly(advanceError)}`);
         return;
       }
-      navigate(`/conductor/viaje/${(data as { id: string }).id}`, { replace: true });
+      showChange((data as { id: string }).id, nextService.dep);
     } catch (advanceError: unknown) {
       advanceAttempted.current = null;
       setError(friendly(advanceError));
@@ -336,7 +346,7 @@ export function TripScreen() {
           p_force: false
         });
         if (!advanceError) {
-          navigate(`/conductor/viaje/${(data as { id: string }).id}`, { replace: true });
+          showChange((data as { id: string }).id, nextService.dep);
           return;
         }
         if (errorCode(advanceError) === 'ONBOARD_REMAINING') {
@@ -460,6 +470,14 @@ export function TripScreen() {
 
   return (
     <div className="driver-app">
+      {changing && (
+        <div className="lap-change" role="status" aria-live="polite">
+          <div className="splash-spinner" aria-hidden="true" />
+          <h2>Cambio de vuelta</h2>
+          <p>Iniciando {changing.route || 'la próxima vuelta'}</p>
+          <p className="lap-change-time">Salida programada {changing.time}</p>
+        </div>
+      )}
       <DriverCompany />
       <div className="row driver-trip-heading-row">
         <Link to="/conductor" aria-label="Volver a mis servicios" title="Volver a mis servicios">

@@ -2570,3 +2570,9 @@ tr.sel-row {
 /* mismos colores que el resto de la app */
 .route-map-nextstop-counts .up { color: var(--driver-board); }
 .route-map-nextstop-counts .down { color: var(--driver-alight); }
+
+/* pantalla de aviso al cambiar de vuelta */
+.lap-change { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #0d1117; color: #e6edf3; }
+.lap-change h2 { margin: 12px 0 0; font-size: 26px; }
+.lap-change p { margin: 0; font-size: 18px; }
+.lap-change .lap-change-time { font-size: 15px; color: #aab6c4; }
